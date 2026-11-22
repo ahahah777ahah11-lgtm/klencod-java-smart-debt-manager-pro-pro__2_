@@ -1,0 +1,6 @@
+{
+  "name": "مدير الديون الذكي برو SMS",
+  "description": "تطبيق محاسبي متكامل لإدارة ديون العملاء والمدفوعات والحوالات الواردة وتذكيرات SMS مع ذكاء اصطناعي محلي وسحابي اختياري",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

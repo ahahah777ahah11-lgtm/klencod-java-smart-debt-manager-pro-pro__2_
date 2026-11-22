@@ -1,0 +1,120 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['displayName', 'email', 'storeName', 'currency', 'lastSyncedAt', 'updatedAt'])
+        && data.keys().hasOnly(['displayName', 'email', 'storeName', 'currency', 'lastSyncedAt', 'updatedAt'])
+        && data.displayName is string && data.displayName.size() <= 150
+        && data.email is string && data.email.size() <= 200
+        && data.storeName is string && data.storeName.size() > 0 && data.storeName.size() <= 150
+        && data.currency is string && data.currency.size() > 0 && data.currency.size() <= 30
+        && isValidTimestamp(data.lastSyncedAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'accountNumber', 'fullName', 'phoneNumber', 'alternativePhone',
+          'address', 'notes', 'status', 'netBalance', 'localUpdatedAtMillis', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'accountNumber', 'fullName', 'phoneNumber', 'alternativePhone',
+          'address', 'notes', 'status', 'netBalance', 'localUpdatedAtMillis', 'updatedAt'
+        ])
+        && data.accountNumber is string && data.accountNumber.size() > 0 && data.accountNumber.size() <= 60
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 150
+        && data.phoneNumber is string && data.phoneNumber.size() <= 40
+        && data.alternativePhone is string && data.alternativePhone.size() <= 40
+        && data.address is string && data.address.size() <= 250
+        && data.notes is string && data.notes.size() <= 1000
+        && data.status in ['ACTIVE', 'ARCHIVED']
+        && data.netBalance is number
+        && data.localUpdatedAtMillis is int && data.localUpdatedAtMillis >= 0
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDebt(data) {
+      return data.keys().hasAll(['syncKey', 'customerName', 'amount', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['syncKey', 'customerName', 'amount', 'dueDateMillis', 'status', 'updatedAt'])
+        && data.syncKey is string && data.syncKey.size() > 0 && data.syncKey.size() <= 120
+        && data.customerName is string && data.customerName.size() > 0 && data.customerName.size() <= 150
+        && data.amount is number && data.amount >= 0
+        && (!('dueDateMillis' in data) || (data.dueDateMillis is int && data.dueDateMillis >= 0))
+        && data.status in ['غير مدفوع', 'مدفوع جزئياً', 'مدفوع', 'متأخر']
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'customerAccountNumber', 'customerName', 'type', 'amount', 'signedImpact',
+          'currency', 'title', 'notes', 'transactionDateMillis', 'idempotencyKey',
+          'reversed', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'customerAccountNumber', 'customerName', 'type', 'amount', 'signedImpact',
+          'currency', 'title', 'notes', 'transactionDateMillis', 'dueDateMillis',
+          'idempotencyKey', 'reversed', 'updatedAt'
+        ])
+        && data.customerAccountNumber is string && data.customerAccountNumber.size() > 0 && data.customerAccountNumber.size() <= 60
+        && data.customerName is string && data.customerName.size() > 0 && data.customerName.size() <= 150
+        && data.type in [
+          'OPENING_BALANCE', 'DEBT', 'PAYMENT',
+          'DEBIT_ADJUSTMENT', 'CREDIT_ADJUSTMENT', 'REVERSAL'
+        ]
+        && data.amount is number && data.amount > 0
+        && data.signedImpact is number
+        && data.currency is string && data.currency.size() > 0 && data.currency.size() <= 30
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.notes is string && data.notes.size() <= 1000
+        && data.transactionDateMillis is int && data.transactionDateMillis >= 0
+        && (!('dueDateMillis' in data) || (data.dueDateMillis is int && data.dueDateMillis >= 0))
+        && data.idempotencyKey is string && data.idempotencyKey.size() > 0 && data.idempotencyKey.size() <= 160
+        && data.reversed is bool
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      match /customers/{customerId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidCustomer(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /debts/{debtId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidDebt(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get, list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidTransaction(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

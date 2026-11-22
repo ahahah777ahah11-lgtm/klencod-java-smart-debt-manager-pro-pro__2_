@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "UserSyncProfile": {
+      "title": "UserSyncProfile",
+      "description": "Authenticated user account and last sync metadata.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "storeName": { "type": "string" },
+        "currency": { "type": "string" },
+        "lastSyncedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "email", "storeName", "currency", "lastSyncedAt", "updatedAt"]
+    },
+    "CloudCustomer": {
+      "title": "CloudCustomer",
+      "description": "Synchronized customer profile and balance snapshot under a user's workspace.",
+      "type": "object",
+      "properties": {
+        "accountNumber": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "alternativePhone": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "netBalance": { "type": "number" },
+        "localUpdatedAtMillis": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "accountNumber",
+        "fullName",
+        "phoneNumber",
+        "alternativePhone",
+        "address",
+        "notes",
+        "status",
+        "netBalance",
+        "localUpdatedAtMillis",
+        "updatedAt"
+      ]
+    },
+    "CloudDebt": {
+      "title": "CloudDebt",
+      "description": "Synchronized dashboard debt record under a user's workspace.",
+      "type": "object",
+      "properties": {
+        "syncKey": { "type": "string" },
+        "customerName": { "type": "string" },
+        "amount": { "type": "number" },
+        "dueDateMillis": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["غير مدفوع", "مدفوع جزئياً", "مدفوع", "متأخر"]
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["syncKey", "customerName", "amount", "status", "updatedAt"]
+    },
+    "CloudTransaction": {
+      "title": "CloudTransaction",
+      "description": "Synchronized immutable financial ledger transaction under a user's workspace.",
+      "type": "object",
+      "properties": {
+        "customerAccountNumber": { "type": "string" },
+        "customerName": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "OPENING_BALANCE",
+            "DEBT",
+            "PAYMENT",
+            "DEBIT_ADJUSTMENT",
+            "CREDIT_ADJUSTMENT",
+            "REVERSAL"
+          ]
+        },
+        "amount": { "type": "number" },
+        "signedImpact": { "type": "number" },
+        "currency": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "transactionDateMillis": { "type": "integer" },
+        "dueDateMillis": { "type": "integer" },
+        "idempotencyKey": { "type": "string" },
+        "reversed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "customerAccountNumber",
+        "customerName",
+        "type",
+        "amount",
+        "signedImpact",
+        "currency",
+        "title",
+        "notes",
+        "transactionDateMillis",
+        "idempotencyKey",
+        "reversed",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSyncProfile" },
+      "description": "User sync profile root document."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CloudCustomer" },
+      "description": "Per-user synchronized customer records."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/CloudDebt" },
+      "description": "Per-user synchronized debt records."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/CloudTransaction" },
+      "description": "Per-user synchronized financial ledger transactions."
+    }
+  }
+}
